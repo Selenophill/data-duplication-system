@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Download Duplication Alert System (DDAS)</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .main-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .download-form {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+        .url-input {
+            margin-bottom: 20px;
+        }
+        .btn-download {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            padding: 12px 30px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        .btn-download:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        .btn-download:disabled {
+            opacity: 0.6;
+            transform: none;
+        }
+        .status-message {
+            margin-top: 20px;
+        }
+        .duplicate-alert {
+            background-color: #fff3cd;
+            border-color: #ffeaa7;
+            color: #856404;
+        }
+        .success-alert {
+            background-color: #d1edff;
+            border-color: #b8daff;
+            color: #004085;
+        }
+        .error-alert {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+        .loading-spinner {
+            display: none;
+        }
+        .progress {
+            margin-top: 10px;
+            display: none;
+        }
+        .history-section {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            margin-top: 20px;
+        }
+        .form-label {
+            font-weight: 600;
+            color: #495057;
+        }
+        .input-group-text {
+            background-color: #e9ecef;
+            border-color: #ced4da;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="main-container">
+            <!-- Header -->
+            <div class="header">
+                <h1 class="mb-3">
+                    <i class="fas fa-download me-3"></i>
+                    Data Download Duplication Alert System
+                </h1>
+                <p class="mb-0 lead">Prevent duplicate file downloads with intelligent hash-based detection</p>
+            </div>
+
+            <!-- Download Form -->
+            <div class="download-form">
+                <h3 class="mb-4">
+                    <i class="fas fa-link me-2"></i>
+                    Download File
+                </h3>
+                
+                <form id="downloadForm">
+                    <div class="url-input">
+                        <label for="fileUrl" class="form-label">File URL</label>
+                        <div class="input-group">
+                            <span class="input-group-text">
+                                <i class="fas fa-globe"></i>
+                            </span>
+                            <input 
+                                type="url" 
+                                class="form-control" 
+                                id="fileUrl" 
+                                name="url" 
+                                placeholder="https://example.com/file.pdf" 
+                                required
+                            >
+                        </div>
+                        <div class="form-text">Enter the direct URL of the file you want to download</div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary btn-download" id="downloadBtn">
+                            <span class="btn-text">
+                                <i class="fas fa-download me-2"></i>
+                                Download File
+                            </span>
+                            <span class="loading-spinner">
+                                <i class="fas fa-spinner fa-spin me-2"></i>
+                                Processing...
+                            </span>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Progress Bar -->
+                <div class="progress" id="progressBar">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                         role="progressbar" 
+                         style="width: 0%">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Status Messages -->
+            <div id="statusMessage" class="status-message"></div>
+
+            <!-- Download History -->
+            <div class="history-section">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">
+                        <i class="fas fa-history me-2"></i>
+                        Recent Downloads
+                    </h4>
+                    <button class="btn btn-outline-secondary btn-sm" id="refreshHistoryBtn">
+                        <i class="fas fa-refresh me-1"></i>
+                        Refresh
+                    </button>
+                </div>
+                <div id="downloadHistory">
+                    <div class="text-center text-muted">
+                        <i class="fas fa-clock fa-2x mb-3"></i>
+                        <p>Click refresh to load download history</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Global variables
+        let currentFileUrl = '';
+
+        // DOM elements
+        const downloadForm = document.getElementById('downloadForm');
+        const fileUrlInput = document.getElementById('fileUrl');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const statusMessage = document.getElementById('statusMessage');
+        const progressBar = document.getElementById('progressBar');
+        const downloadHistory = document.getElementById('downloadHistory');
+        const refreshHistoryBtn = document.getElementById('refreshHistoryBtn');
+
+        // Form submission handler
+        downloadForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const url = fileUrlInput.value.trim();
+            if (!url) {
+                showMessage('Please enter a valid URL', 'error');
+                return;
+            }
+
+            currentFileUrl = url;
+            downloadFile(url, false);
+        });
+
+        // Refresh history button handler
+        refreshHistoryBtn.addEventListener('click', loadDownloadHistory);
+
+        // Download file function
+        async function downloadFile(url, forceDownload = false) {
+            const endpoint = forceDownload ? '/force-download' : '/download';
+            
+            // Update UI to show loading state
+            setLoadingState(true);
+            showProgress(true);
+            clearMessages();
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url: url })
+                });
+
+                const result = await response.json();
+                
+                // Handle response based on status
+                if (result.status === 'success') {
+                    showMessage(result.message, 'success');
+                    fileUrlInput.value = ''; // Clear the input
+                    loadDownloadHistory(); // Refresh history
+                } else if (result.status === 'duplicate') {
+                    showDuplicateAlert(result.message, result.existing_file);
+                } else if (result.status === 'error') {
+                    showMessage(result.message, 'error');
+                }
+
+            } catch (error) {
+                showMessage('Network error: Unable to connect to server', 'error');
+                console.error('Download error:', error);
+            } finally {
+                setLoadingState(false);
+                showProgress(false);
+            }
+        }
+
+        // Show duplicate alert with "Download Anyway" option
+        function showDuplicateAlert(message, existingFile) {
+            const alertHtml = `
+                <div class="alert duplicate-alert alert-dismissible fade show" role="alert">
+                    <div class="d-flex align-items-start">
+                        <div class="me-3">
+                            <i class="fas fa-exclamation-triangle fa-lg"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <h5 class="alert-heading">Duplicate File Detected!</h5>
+                            <p class="mb-2">${message}</p>
+                            <p class="mb-3"><strong>Existing file:</strong> ${existingFile}</p>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-warning btn-sm" onclick="forceDownload()">
+                                    <i class="fas fa-download me-1"></i>
+                                    Download Anyway
+                                </button>
+                                <button class="btn btn-outline-secondary btn-sm" onclick="clearMessages()">
+                                    <i class="fas fa-times me-1"></i>
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            statusMessage.innerHTML = alertHtml;
+        }
+
+        // Force download function (bypass duplicate check)
+        function forceDownload() {
+            if (currentFileUrl) {
+                downloadFile(currentFileUrl, true);
+            }
+        }
+
+        // Show general messages
+        function showMessage(message, type) {
+            let alertClass = 'alert-info';
+            let icon = 'fas fa-info-circle';
+            
+            if (type === 'success') {
+                alertClass = 'success-alert';
+                icon = 'fas fa-check-circle';
+            } else if (type === 'error') {
+                alertClass = 'error-alert';
+                icon = 'fas fa-exclamation-circle';
+            }
+
+            const alertHtml = `
+                <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+                    <i class="${icon} me-2"></i>
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            statusMessage.innerHTML = alertHtml;
+        }
+
+        // Clear all messages
+        function clearMessages() {
+            statusMessage.innerHTML = '';
+        }
+
+        // Set loading state
+        function setLoadingState(loading) {
+            const btnText = downloadBtn.querySelector('.btn-text');
+            const loadingSpinner = downloadBtn.querySelector('.loading-spinner');
+            
+            if (loading) {
+                btnText.style.display = 'none';
+                loadingSpinner.style.display = 'inline';
+                downloadBtn.disabled = true;
+                fileUrlInput.disabled = true;
+            } else {
+                btnText.style.display = 'inline';
+                loadingSpinner.style.display = 'none';
+                downloadBtn.disabled = false;
+                fileUrlInput.disabled = false;
+            }
+        }
+
+        // Show/hide progress bar
+        function showProgress(show) {
+            if (show) {
+                progressBar.style.display = 'block';
+                // Simulate progress
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += Math.random() * 15;
+                    if (progress >= 90) {
+                        progress = 90;
+                        clearInterval(interval);
+                    }
+                    progressBar.querySelector('.progress-bar').style.width = progress + '%';
+                }, 200);
+                
+                progressBar.dataset.interval = interval;
+            } else {
+                progressBar.style.display = 'none';
+                if (progressBar.dataset.interval) {
+                    clearInterval(progressBar.dataset.interval);
+                }
+                progressBar.querySelector('.progress-bar').style.width = '100%';
+                setTimeout(() => {
+                    progressBar.querySelector('.progress-bar').style.width = '0%';
+                }, 500);
+            }
+        }
+
+        // Load download history
+        async function loadDownloadHistory() {
+            refreshHistoryBtn.disabled = true;
+            refreshHistoryBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Loading...';
+
+            try {
+                const response = await fetch('/download-history');
+                const result = await response.json();
+
+                if (result.status === 'success' && result.data.length > 0) {
+                    let historyHtml = '<div class="table-responsive"><table class="table table-hover">';
+                    historyHtml += '<thead class="table-light"><tr>';
+                    historyHtml += '<th><i class="fas fa-file me-1"></i>File Name</th>';
+                    historyHtml += '<th><i class="fas fa-weight me-1"></i>Size</th>';
+                    historyHtml += '<th><i class="fas fa-clock me-1"></i>Downloaded</th>';
+                    historyHtml += '</tr></thead><tbody>';
+
+                    result.data.forEach(item => {
+                        const fileSize = formatFileSize(item.file_size);
+                        const downloadDate = new Date(item.download_timestamp).toLocaleString();
+                        historyHtml += `
+                            <tr>
+                                <td>
+                                    <i class="fas fa-file-alt me-2 text-muted"></i>
+                                    <span title="${item.file_path}">${item.file_name}</span>
+                                </td>
+                                <td><span class="badge bg-secondary">${fileSize}</span></td>
+                                <td><small class="text-muted">${downloadDate}</small></td>
+                            </tr>
+                        `;
+                    });
+
+                    historyHtml += '</tbody></table></div>';
+                    downloadHistory.innerHTML = historyHtml;
+                } else {
+                    downloadHistory.innerHTML = `
+                        <div class="text-center text-muted">
+                            <i class="fas fa-inbox fa-2x mb-3"></i>
+                            <p>No download history found</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                downloadHistory.innerHTML = `
+                    <div class="text-center text-danger">
+                        <i class="fas fa-exclamation-triangle fa-2x mb-3"></i>
+                        <p>Failed to load download history</p>
+                    </div>
+                `;
+                console.error('History load error:', error);
+            } finally {
+                refreshHistoryBtn.disabled = false;
+                refreshHistoryBtn.innerHTML = '<i class="fas fa-refresh me-1"></i> Refresh';
+            }
+        }
+
+        // Format file size helper function
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Auto-load history on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Optional: Load history automatically
+            // loadDownloadHistory();
+        });
+    </script>
+</body>
+</html>
